@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>じゃんけんゲーム (豪華花火＋安定カウントダウン版)</title>
+<style>
+  body {
+    font-family: sans-serif;
+    background-color: #000;
+    color: #fff;
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh; margin: 0; overflow: hidden; position: relative;
+  }
+  .container {
+    background-color: #111; padding: 30px; border-radius: 10px;
+    box-shadow: 0 4px 15px rgba(255,255,255,0.2);
+    text-align: center; width: 90%; max-width: 500px; position: relative; z-index: 10;
+  }
+  h1 { color: #00bfff; margin-bottom: 20px; }
+
+  #result-message {
+    font-size: 1.5em; font-weight: bold; margin: 20px 0; padding: 10px;
+    border: 2px solid #ccc; border-radius: 5px; min-height: 50px;
+    display: flex; align-items: center; justify-content: center; background-color: #222;
+  }
+  #countdown {
+    font-size: 1.2em; margin-top: 10px; color: #ffd700; min-height: 1.2em;
+  }
+
+  .hands-display {
+    display: flex; justify-content: space-around; font-size: 1.2em; margin-bottom: 30px;
+  }
+  .hands-display span { font-size: 1.5em; font-weight: bold; color: #ff6347; }
+
+  .buttons button {
+    background-color: #28a745; color: #fff; border: none;
+    padding: 15px 25px; margin: 5px; font-size: 1.1em; border-radius: 8px;
+    cursor: pointer; transition: background-color 0.3s;
+  }
+  .buttons button:enabled:hover { background-color: #218838; }
+  .buttons button:disabled {
+    background-color: #555; cursor: not-allowed; opacity: 0.8;
+  }
+
+  /* 花火の中心 */
+  .firework {
+    position: fixed; width: 12px; height: 12px; border-radius: 50%;
+    background-color: currentColor; opacity: 0; animation: firework-burst 1.8s forwards;
+    pointer-events: none; z-index: 5; transform: translate(-50%, -50%);
+  }
+  @keyframes firework-burst {
+    0% { transform: translate(-50%, -50%) scale(0); opacity: 1; box-shadow: 0 0 10px currentColor; }
+    50% { opacity: 1; box-shadow: 0 0 20px currentColor, 0 0 40px currentColor, 0 0 60px currentColor; }
+    100% { transform: translate(-50%, -50%) scale(2); opacity: 0; box-shadow: 0 0 80px transparent; }
+  }
+
+  /* パーティクル */
+  .particle {
+    position: absolute; background-color: currentColor; width: 6px; height: 6px; border-radius: 50%;
+    animation: particle-move-fade 1.8s forwards; transform-origin: center;
+  }
+  @keyframes particle-move-fade {
+    0% { opacity: 1; transform: translate(0,0) scale(1); }
+    100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(0.3); }
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>✊ チョキ 🖐️ じゃんけんゲーム</h1>
+
+    <div id="result-message">最初はグー！じゃんけん...</div>
+    <div id="countdown"></div>
+
+    <div class="hands-display">
+      <p>あなた: <span id="player-hand">?</span></p>
+      <p>コンピューター: <span id="computer-hand">?</span></p>
+    </div>
+
+    <div class="buttons">
+      <button type="button" data-hand="グー">グー ✊</button>
+      <button type="button" data-hand="チョキ">チョキ ✌️</button>
+      <button type="button" data-hand="パー">パー 🖐️</button>
+    </div>
+  </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const resultMessage = document.getElementById('result-message');
+  const countdownDisplay = document.getElementById('countdown');
+  const playerHandDisplay = document.getElementById('player-hand');
+  const computerHandDisplay = document.getElementById('computer-hand');
+  const buttons = document.querySelectorAll('.buttons button');
+  const body = document.body;
+  const hands = ['グー','チョキ','パー'];
+
+  // 並走防止用ロックとタイマー参照
+  let gameLocked = false;
+  let countdownTimer = null;
+
+  function judge(playerHand, computerHand) {
+    if (playerHand === computerHand) return 0;
+    if (
+      (playerHand === 'グー' && computerHand === 'チョキ') ||
+      (playerHand === 'チョキ' && computerHand === 'パー') ||
+      (playerHand === 'パー' && computerHand === 'グー')
+    ) return 1;
+    return -1;
+  }
+
+  function getComputerHand() {
+    return hands[Math.floor(Math.random() * hands.length)];
+  }
+
+  function createFirework() {
+    const firework = document.createElement('div');
+    firework.className = 'firework';
+    firework.style.left = `${Math.random() * window.innerWidth}px`;
+    firework.style.top = `${Math.random() * window.innerHeight * 0.7}px`;
+    const colors = ['#ff0000','#00ff00','#00ffff','#ff00ff','#ffff00','#ffffff'];
+    firework.style.color = colors[Math.floor(Math.random() * colors.length)];
+    body.appendChild(firework);
+    firework.addEventListener('animationend', () => firework.remove());
+
+    for (let i = 0; i < 36; i++) {
+      const particle = document.createElement('div');
+      particle.className = 'particle';
+      const angle = (i / 36) * Math.PI * 2;
+      const distance = Math.random() * 100 + 60;
+      particle.style.setProperty('--x', `${Math.cos(angle) * distance}px`);
+      particle.style.setProperty('--y', `${Math.sin(angle) * distance}px`);
+      particle.style.animationDelay = `${Math.random() * 0.3}s`;
+      firework.appendChild(particle);
+    }
+  }
+
+  function setButtonsEnabled(enabled) {
+    buttons.forEach(btn => { btn.disabled = !enabled; });
+  }
+
+  function startCountdown(seconds) {
+    // 既存タイマーがあればクリア（安全）
+    if (countdownTimer) {
+      clearInterval(countdownTimer);
+      countdownTimer = null;
+    }
+
+    gameLocked = true;
+    setButtonsEnabled(false);
+
+    let remaining = seconds;
+    countdownDisplay.textContent = `次のじゃんけんまで ${remaining} 秒`;
+
+    countdownTimer = setInterval(() => {
+      remaining--;
+      if (remaining > 0) {
+        countdownDisplay.textContent = `次のじゃんけんまで ${remaining} 秒`;
+      } else {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+        countdownDisplay.textContent = '';
+        gameLocked = false;
+        setButtonsEnabled(true);
+      }
+    }, 1000);
+  }
+
+  function playGame(e) {
+    // ロック中は無視（多重実行防止）
+    if (gameLocked) return;
+
+    const playerHand = e.currentTarget?.dataset?.hand;
+    if (!playerHand) return;
+
+    const computerHand = getComputerHand();
+
+    playerHandDisplay.textContent = playerHand;
+    computerHandDisplay.textContent = computerHand;
+
+    const result = judge(playerHand, computerHand);
+
+    let message = '', bgColor = '';
+    if (result === 1) {
+      message = '🎉 あなたの勝ちです！'; bgColor = '#004400';
+      createFirework(); setTimeout(createFirework, 300); setTimeout(createFirework, 600);
+    } else if (result === -1) {
+      message = '😭 あなたの負けです...'; bgColor = '#440000';
+    } else {
+      message = '✋ あいこです！'; bgColor = '#444400';
+    }
+
+    resultMessage.textContent = message;
+    resultMessage.style.backgroundColor = bgColor;
+
+    // カウントダウン開始（例：3秒）
+    startCountdown(3);
+  }
+
+  buttons.forEach(button => button.addEventListener('click', playGame));
+});
+</script>
+</body>
+</html>
